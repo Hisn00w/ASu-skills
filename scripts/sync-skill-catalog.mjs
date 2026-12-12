@@ -116,21 +116,15 @@ const pluginManifest = {
   },
 };
 
+// Claude marketplace 条目只保留 marketplace 专属字段。version/author/description 等
+// 与 plugin.json 重复的字段由插件清单提供，避免条目值覆盖 plugin.json。
 const marketplace = {
   name: 'asu',
   description: 'ASu 中文求职工作流插件市场。',
   owner: { name: registry.author.name, url: registry.author.url },
   plugins: [{
     name: registry.name,
-    version,
-    author: registry.author,
-    homepage: registry.homepage,
-    repository: registry.repository,
-    license: registry.license,
-    keywords,
     source: './',
-    displayName: registry.displayName,
-    description: '用 ' + slashList + ' 完成中文求职工作流。',
     category: registry.category,
   }],
 };

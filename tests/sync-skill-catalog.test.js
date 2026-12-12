@@ -74,6 +74,20 @@ test('all *-plugin/plugin.json are byte-identical Agent Plugins manifests', () =
   }
 });
 
+test('Claude marketplace entry only keeps marketplace-specific fields', () => {
+  const reg = loadRegistry();
+  const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
+  assert.equal(marketplace.name, 'asu');
+  assert.deepEqual(marketplace.owner, reg.author);
+  assert.equal(marketplace.plugins.length, 1);
+
+  const entry = marketplace.plugins[0];
+  assert.deepEqual(Object.keys(entry).sort(), ['category', 'name', 'source']);
+  assert.equal(entry.name, reg.name);
+  assert.equal(entry.source, './');
+  assert.equal(entry.category, reg.category);
+});
+
 test('registry top-level fields stay harness-agnostic', () => {
   const reg = loadRegistry();
   const registryKeys = ['comment', 'name', 'displayName', 'description', 'developerName', 'category', 'capabilities', 'brandColor', 'composerIcon', 'logo', 'websiteURL', 'homepage', 'repository', 'license', 'author', 'keywordsBase', 'entries'];

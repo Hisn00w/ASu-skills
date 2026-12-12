@@ -65,6 +65,10 @@ REGISTRY_KEYS = {
 }
 ENTRY_KEYS = {"name", "zh", "en", "site", "excludeFrom"}
 ZH_KEYS = {"menuLabel", "prompt", "deliverables"}
+MARKETPLACE_CONFLICT_KEYS = {
+    "version", "author", "homepage", "repository", "license", "keywords",
+    "displayName", "description",
+}
 
 DESCRIPTION_MAX_LEN = 500
 
@@ -481,18 +485,55 @@ def read_json_manifest(
     return manifest
 
 
-def check_manifest_description_mentions(
-    manifest: dict,
-    label: str,
-    required_terms: List[str],
-    report: Report,
-) -> None:
-    blob = json.dumps(manifest, ensure_ascii=False)
-    missing = [term for term in required_terms if term not in blob]
-    if missing:
-        report.add(False, "", f"{label} 未包含必要入口或关键词：" + ", ".join(missing))
+def check_marketplace_manifest(path: Path, label: str, report: Report) -> None:
+    """校验 Claude marketplace.json：必填字段齐全，且不回写 plugin.json 元数据。"""
+    manifest = read_json_manifest(path, label, report)
+    if manifest is None:
+        return
+    if not isinstance(manifest, dict):
+        report.add(False, "", f"{label} 顶层不是对象")
+        return
+
+    name = manifest.get("name")
+    if isinstance(name, str) and name.strip():
+        report.add(True, "", f"{label} name={name!r}")
     else:
-        report.add(True, "", f"{label} 包含必要入口或关键词")
+        report.add(False, "", f"{label} 缺少 name")
+
+    owner = manifest.get("owner")
+    if isinstance(owner, dict) and isinstance(owner.get("name"), str) and owner["name"].strip():
+        report.add(True, "", f"{label} owner.name 非空")
+    else:
+        report.add(False, "", f"{label} owner 缺失或 owner.name 为空")
+
+    plugins = manifest.get("plugins")
+    if not isinstance(plugins, list) or not plugins:
+        report.add(False, "", f"{label} plugins 必须是非空数组")
+        return
+
+    for index, entry in enumerate(plugins, start=1):
+        if not isinstance(entry, dict):
+            report.add(False, "", f"{label} plugins[{index}] 不是对象")
+            continue
+        entry_name = entry.get("name")
+        if isinstance(entry_name, str) and entry_name.strip():
+            report.add(True, "", f"{label} plugins[{index}].name={entry_name!r}")
+        else:
+            report.add(False, "", f"{label} plugins[{index}] 缺少 name")
+
+        source = entry.get("source")
+        if isinstance(source, str) and source.startswith("./"):
+            report.add(True, "", f"{label} plugins[{index}].source={source!r}")
+        elif isinstance(source, dict) and source.get("source"):
+            report.add(True, "", f"{label} plugins[{index}].source 为对象")
+        else:
+            report.add(False, "", f"{label} plugins[{index}].source 缺失或不是合法相对路径")
+
+        conflicts = sorted(set(entry) & MARKETPLACE_CONFLICT_KEYS)
+        if conflicts:
+            report.add(False, "", f"{label} plugins[{index}] 含与 plugin.json 重复的字段：" + ", ".join(conflicts))
+        else:
+            report.add(True, "", f"{label} plugins[{index}] 未重复 plugin.json 元数据")
 
 
 def check_unified_plugin_manifest(report: Report) -> None:
@@ -591,16 +632,6 @@ def check_unified_plugin_manifest(report: Report) -> None:
             report.add(True, "", f"{label} extension.{icon_field} 指向存在的资源（{icon_path}）")
         else:
             report.add(False, "", f"{label} extension.{icon_field} 缺失或指向不存在的资源")
-
-
-def check_claude_manifest(path: Path, label: str, report: Report) -> None:
-    manifest = read_json_manifest(path, label, report)
-    if manifest is None:
-        return
-    if not isinstance(manifest, dict):
-        report.add(False, "", f"{label} 顶层不是对象")
-        return
-    check_manifest_description_mentions(manifest, label, ["project-guide", "interview"], report)
 
 
 def check_registry(skill_dirs: List[Path], report: Report) -> None:
@@ -723,7 +754,7 @@ def main() -> int:
         check_skill(skill_dir, report)
 
     check_unified_plugin_manifest(report)
-    check_claude_manifest(
+    check_marketplace_manifest(
         CLAUDE_MARKETPLACE_MANIFEST,
         ".claude-plugin/marketplace.json",
         report,
