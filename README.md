@@ -68,7 +68,7 @@ ASu-skills 现在是一个插件包。安装后会提供九个可单独调用的
 
 ## 安装
 
-ASu-skills 同时支持 Codex、Claude Code、DeepSeek Harness Desktop、TraeWork 和 Qoder，另有 Cursor、OpenCode 与 WorkBuddy 的轻量桥接入口。所有入口共用同一套 `skills/`、`assets/` 和 `references/`；入口清单以根目录 `skills.registry.json` 为单一事实源，由 `npm run sync:skills` 生成并对账（CI 以 `--check` 校验）。
+ASu-skills 同时支持 Codex、Claude Code、DeepSeek Harness Desktop、TraeWork 和 Qoder，另有 Cursor、OpenCode 与 WorkBuddy 的轻量桥接入口。所有入口共用同一套 `skills/`、`assets/` 和 `references/`；入口清单以根目录 `skills.registry.json` 为单一事实源，由 `npm run sync:skills` 生成，五个 `*-plugin/plugin.json` 内容完全一致。仓库自带的 `pre-push` 钩子会在推送前自动同步，CI 以 `--check` 校验。
 
 使用 npm CLI 可以一次安装九个技能及其共享资源。包正式发布前，也可以直接从 GitHub 运行：
 
@@ -379,15 +379,17 @@ ASu-skills 的“简历提升”是强定位、强证据和清晰表达，不是
 
 ```text
 asu-skills/
+├── .githooks/
+│   └── pre-push                 # push 前自动同步清单；生成文件未提交时阻止推送
 ├── .claude-plugin/
-│   ├── plugin.json              # Claude Code 插件清单
+│   ├── plugin.json              # 统一 Agent Plugins 清单（五份同构）
 │   └── marketplace.json         # Claude Code 插件市场清单
 ├── .codex-plugin/
-│   └── plugin.json              # Codex 插件清单
+│   └── plugin.json              # 统一 Agent Plugins 清单（五份同构）
 ├── .trae-plugin/
-│   └── plugin.json              # TraeWork 插件清单
+│   └── plugin.json              # 统一 Agent Plugins 清单（五份同构）
 ├── .opencode-plugin/
-│   ├── plugin.json              # OpenCode 插件清单（skills.entries 由 registry 生成）
+│   ├── plugin.json              # 统一 Agent Plugins 清单（五份同构）
 │   ├── install-opencode.py      # OpenCode 安装脚本（技能名单由 registry 生成）
 │   └── installation-guide.md    # OpenCode 手动安装指南
 ├── .workbuddy-plugin/
@@ -396,7 +398,7 @@ asu-skills/
 │   └── install.ps1              # Windows 桥接脚本
 ├── .qoder-plugin/
 │   ├── install.md               # Qoder 安装说明（CLI / Agent 两种安装方式）
-│   └── plugin.json              # Qoder 插件清单（interface 等附加元数据）
+│   └── plugin.json              # 统一 Agent Plugins 清单（五份同构）
 ├── skills.registry.json        # ★ 入口目录单一事实源：新增/删除入口先改这里，再 npm run sync:skills
 ├── package.json                # DSH 插件包清单（bundle patch 入口）
 ├── cordis.patch.yml            # 注册 DSH filesystem skill 提供方
@@ -414,6 +416,7 @@ asu-skills/
 │   └── project-guide/          # /project-guide 项目导学面经
 ├── scripts/
 │   ├── sync-skill-catalog.mjs  # ★ 从 registry 生成/对账各入口清单（npm run sync:skills）
+│   ├── install-git-hooks.mjs   # 安装 core.hooksPath=.githooks（npm run hooks:install）
 │   └── kimi-webbridge.mjs      # Kimi WebBridge 本机 HTTP 客户端
 ├── assets/                     # 模板、图片、进度表和示例资源
 │   ├── asu-resume-template.html # ASu 同款可编辑简历起点
@@ -431,7 +434,7 @@ asu-skills/
 
 欢迎提 Issue 和 PR，详见[贡献指南](.github/CONTRIBUTING.md)。也可以直接查看 [Pull Requests](https://github.com/Hisn00w/ASu-skills/pulls)。
 
-新增、删除或重命名入口时，先更新 [`skills.registry.json`](skills.registry.json)，再运行 `npm run sync:skills` 同步全部插件清单、安装脚本、Issue 模板与 README 总览；CI 会以 `npm run sync:skills -- --check` 校验一致性。
+新增、删除或重命名入口时，先更新 [`skills.registry.json`](skills.registry.json)，再运行 `npm run sync:skills` 同步全部插件清单、安装脚本、Issue 模板与 README 总览；首次 clone 后运行 `npm run hooks:install` 安装 `pre-push` 钩子（`npm install` 也会尝试安装），push 前会自动同步并在生成文件未提交时阻止推送；CI 以 `npm run sync:skills:check` 校验一致性。
 
 ## 特别感谢
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -24,11 +24,71 @@ test('registry entries are unique and match skills/ directories one-to-one', () 
   assert.deepEqual([...names].sort(), dirs, 'skills/ dirs must equal registry entries');
   for (const e of reg.entries) {
     assert.ok(e.zh && e.en, 'entry ' + e.name + ' needs zh/en metadata');
-    assert.ok(e.zh.menuLabel && e.zh.prompt && e.zh.opencodeDetail && e.zh.deliverables, 'entry ' + e.name + ' incomplete zh fields');
+    assert.ok(e.zh.menuLabel && e.zh.prompt && e.zh.deliverables, 'entry ' + e.name + ' incomplete zh fields');
     assert.ok(e.en.menu && e.en.deliverables, 'entry ' + e.name + ' incomplete en fields');
     assert.ok(e.site && e.site.title && e.site.description && e.site.color && e.site.readmeAnchor, 'entry ' + e.name + ' incomplete site fields');
     assert.ok(['cyan', 'violet', 'gold', 'pink', 'blue'].includes(e.site.color), 'entry ' + e.name + ' invalid site color');
     assert.ok(e.zh.prompt.startsWith('用 /' + e.name), 'prompt must start with 用 /name');
+  }
+});
+
+const PLUGIN_PATHS = [
+  '.claude-plugin/plugin.json',
+  '.codex-plugin/plugin.json',
+  '.trae-plugin/plugin.json',
+  '.opencode-plugin/plugin.json',
+  '.qoder-plugin/plugin.json',
+];
+const EXTENSION_NAMESPACE = 'com.github.hisn00w.asu-skills';
+
+test('all *-plugin/plugin.json are byte-identical Agent Plugins manifests', () => {
+  const reg = loadRegistry();
+  const texts = PLUGIN_PATHS.map((rel) => readFileSync(join(ROOT, rel), 'utf8'));
+  assert.equal(new Set(texts).size, 1, 'plugin manifests must be byte-identical');
+
+  const manifest = JSON.parse(texts[0]);
+  assert.equal(manifest.$schema, 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json');
+  assert.match(manifest.name, /^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/);
+  assert.deepEqual(
+    Object.keys(manifest).sort(),
+    ['$schema', 'author', 'description', 'extensions', 'homepage', 'keywords', 'license', 'name', 'repository', 'version'].sort(),
+  );
+  assert.deepEqual(manifest.author, reg.author);
+  assert.equal(manifest.description, reg.description);
+  assert.equal(manifest.version, JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version);
+
+  const extension = manifest.extensions[EXTENSION_NAMESPACE];
+  assert.ok(extension, 'missing shared extension namespace');
+  assert.equal(extension.displayName, reg.displayName);
+  assert.equal(extension.developerName, reg.developerName);
+  assert.equal(extension.category, reg.category);
+  assert.deepEqual(extension.capabilities, reg.capabilities);
+  assert.deepEqual(extension.defaultPrompt, reg.entries.map((entry) => entry.zh.prompt));
+  assert.equal(extension.brandColor, reg.brandColor);
+  assert.equal(extension.composerIcon, reg.composerIcon);
+  assert.equal(extension.logo, reg.logo);
+  assert.ok(extension.defaultPrompt.some((prompt) => prompt.includes('/project-guide')));
+  assert.ok(extension.defaultPrompt.some((prompt) => prompt.includes('/interview')));
+  for (const rel of [extension.composerIcon, extension.logo]) {
+    assert.ok(existsSync(join(ROOT, rel)), rel + ' must exist');
+  }
+});
+
+test('registry top-level fields stay harness-agnostic', () => {
+  const reg = loadRegistry();
+  const registryKeys = ['comment', 'name', 'displayName', 'description', 'developerName', 'category', 'capabilities', 'brandColor', 'composerIcon', 'logo', 'websiteURL', 'homepage', 'repository', 'license', 'author', 'keywordsBase', 'entries'];
+  assert.deepEqual(Object.keys(reg).sort(), [...registryKeys].sort());
+  assert.ok(Array.isArray(reg.capabilities) && reg.capabilities.length > 0);
+
+  const entryKeys = ['name', 'zh', 'en', 'site', 'excludeFrom'];
+  const zhKeys = ['menuLabel', 'prompt', 'deliverables'];
+  for (const entry of reg.entries) {
+    for (const key of Object.keys(entry)) {
+      assert.ok(entryKeys.includes(key), 'entry ' + entry.name + ' has host-specific field ' + key);
+    }
+    for (const key of Object.keys(entry.zh)) {
+      assert.ok(zhKeys.includes(key), 'entry ' + entry.name + ' has host-specific zh field ' + key);
+    }
   }
 });
 
@@ -74,6 +134,7 @@ test('generated catalog files use LF line endings', () => {
     '.claude-plugin/plugin.json',
     '.claude-plugin/marketplace.json',
     '.opencode-plugin/plugin.json',
+    '.qoder-plugin/plugin.json',
     'package.json',
     '.opencode-plugin/install-opencode.py',
     '.cursor-skills/install.sh',

@@ -7,9 +7,9 @@
  *   node scripts/sync-skill-catalog.mjs --check    # 只对账，不写盘；不一致时退出码 1
  *
  * 由 skills.registry.json 生成：
- *   - .codex-plugin/plugin.json / .trae-plugin/plugin.json / .qoder-plugin/plugin.json
- *   - .claude-plugin/plugin.json / .claude-plugin/marketplace.json
- *   - .opencode-plugin/plugin.json（skills.entries + 描述字段）
+ *   - .claude-plugin/plugin.json / .codex-plugin/plugin.json / .trae-plugin/plugin.json /
+ *     .opencode-plugin/plugin.json / .qoder-plugin/plugin.json（五份内容完全一致）
+ *   - .claude-plugin/marketplace.json
  *   - package.json 的 keywords
  *   - .opencode-plugin/install-opencode.py 的 SKILL_NAMES 与触发词输出
  *   - .cursor-skills/install.sh / install.ps1 的技能数组、数量文案与输出
@@ -20,8 +20,12 @@
  *   - docs/index.html 的入口数量、标题与技能卡片
  *   - .github/ISSUE_TEMPLATE/*.yml 的“相关技能”选项
  *   - 输出统一以 LF 为行尾；--check 不受工作区 CRLF 检出影响
+ *
+ * 清单 version 取自 package.json（npm/release 需要）；其余 plugin.json 字段
+ * 全部来自 skills.registry.json。registry 顶层不允许出现任何宿主专用字段；
+ * entry.excludeFrom 仅用于安装器能力过滤，不进入任何 plugin.json。
  */
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -70,7 +74,6 @@ const version = pkg.version;
 const entries = registry.entries;
 const names = entries.map((e) => e.name);
 const slashList = names.map((n) => '/' + n).join('、');
-const fnList = joinCn(entries.map((e) => e.zh.menuLabel));
 const prompts = entries.map((e) => e.zh.prompt);
 const keywords = uniq([...registry.keywordsBase, ...names]);
 const cursor = entries.filter((e) => !e.excludeFrom || !e.excludeFrom.cursor);
@@ -81,60 +84,36 @@ const wbNames = workbuddy.map((e) => e.name);
 const changes = [];
 function stage(label, current, next) { if (current !== next) changes.push(label); return next; }
 
-// ------------------------------------------------ JSON manifests
-const common = {
+// ------------------------------------------------ unified plugin manifest
+// 所有 *-plugin/plugin.json 共享同一份内容。version 是唯一的非 registry 输入：
+// 它由 package.json 提供，供 npm/release 流程使用。
+const PLUGIN_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json';
+const EXTENSION_NAMESPACE = 'com.github.hisn00w.asu-skills';
+const pluginManifest = {
+  $schema: PLUGIN_SCHEMA,
   name: registry.name,
   version,
+  description: registry.description,
   author: registry.author,
   homepage: registry.homepage,
   repository: registry.repository,
   license: registry.license,
   keywords,
-};
-
-const codex = {
-  ...common,
-  description: '中文求职工作流：' + fnList + '。',
-  skills: './skills/',
-  interface: {
-    displayName: registry.displayName,
-    shortDescription: '用 ' + slashList + ' 完成中文求职工作流',
-    longDescription: 'ASu-skills 将' + fnList + '拆成' + zhNum(entries.length) + '个可单独调用的 Codex skill。',
-    developerName: registry.developerName,
-    category: registry.category,
-    capabilities: ['Interactive', 'Write'],
-    websiteURL: registry.websiteURL,
-    defaultPrompt: prompts,
-    brandColor: registry.brandColor,
-    composerIcon: registry.composerIcon,
-    logo: registry.logo,
+  extensions: {
+    [EXTENSION_NAMESPACE]: {
+      displayName: registry.displayName,
+      shortDescription: '用 ' + slashList + ' 完成中文求职工作流',
+      longDescription: registry.description,
+      developerName: registry.developerName,
+      category: registry.category,
+      capabilities: registry.capabilities,
+      websiteURL: registry.websiteURL,
+      defaultPrompt: prompts,
+      brandColor: registry.brandColor,
+      composerIcon: registry.composerIcon,
+      logo: registry.logo,
+    },
   },
-};
-
-const trae = {
-  ...common,
-  description: '中文求职工作流：' + fnList + '。',
-  skills: './skills/',
-  interface: {
-    displayName: registry.displayName,
-    shortDescription: '用 ' + slashList + ' 完成中文求职工作流',
-    longDescription: 'ASu-skills 将' + fnList + '拆成' + zhNum(entries.length) + '个可单独调用的 TraeWork skill，挂在同一个 asu-skills 插件下。',
-    developerName: registry.developerName,
-    category: registry.category,
-    capabilities: ['Interactive', 'Read', 'Write'],
-    websiteURL: registry.websiteURL,
-    defaultPrompt: prompts,
-    brandColor: registry.brandColor,
-    composerIcon: registry.composerIcon,
-    logo: registry.logo,
-  },
-};
-
-const claude = {
-  name: registry.name,
-  displayName: registry.displayName,
-  description: '中文求职工作流：' + fnList + '。',
-  ...common,
 };
 
 const marketplace = {
@@ -142,57 +121,18 @@ const marketplace = {
   description: 'ASu 中文求职工作流插件市场。',
   owner: { name: registry.author.name, url: registry.author.url },
   plugins: [{
-    ...common,
     name: registry.name,
+    version,
+    author: registry.author,
+    homepage: registry.homepage,
+    repository: registry.repository,
+    license: registry.license,
+    keywords,
     source: './',
     displayName: registry.displayName,
     description: '用 ' + slashList + ' 完成中文求职工作流。',
     category: registry.category,
   }],
-};
-
-const opencodeInstall = {
-  method: 'copy',
-  source: 'skills',
-  destination: '{opencode_skills_dir}',
-  instructions: {
-    zh: registry.snippets.opencodeInstructionsZh,
-    en: registry.snippets.opencodeInstructionsEn,
-  },
-};
-
-const opencode = {
-  ...common,
-  description: '中文求职工作流插件：' + fnList + '。',
-  skills: {
-    path: './skills',
-    entries: entries.map((e) => ({ name: e.name, description: e.zh.menuLabel + '：' + e.zh.opencodeDetail })),
-  },
-  install: opencodeInstall,
-};
-
-const qoder = {
-  ...common,
-  displayName: registry.displayName,
-  description: '中文求职助手：简历优化、岗位匹配、简历投递、面试准备和 Offer 谈判等全流程陪伴。',
-  descriptionZh: '中文求职助手：简历优化、岗位匹配、简历投递、面试准备和 Offer 谈判等全流程陪伴。',
-  keywords: ['qoder-plugin', 'skill', ...keywords],
-  category: registry.category,
-  tags: ['skill', 'resume', 'job-search', 'career'],
-  logo: registry.logo,
-  skills: './skills/',
-  interface: {
-    displayName: registry.displayName,
-    shortDescription: '输入 /contributor、/evidence-recap、/project-guide、/great-resume、/make-resume、/job-match、/job-apply、/interview、/offer 完成中文求职工作流',
-    developerName: registry.developerName,
-    category: registry.category,
-    capabilities: ['Interactive', 'Read', 'Write'],
-    websiteURL: registry.websiteURL,
-    defaultPrompt: prompts,
-    brandColor: registry.brandColor,
-    composerIcon: registry.composerIcon,
-    logo: registry.logo,
-  },
 };
 
 const pkgKeywords = uniq(['dsh-plugin', 'deepseek-harness', 'agent-skill', ...keywords]);
@@ -319,6 +259,14 @@ const skillDirs = readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
   .sort();
 const sortedNames = [...names].sort();
 const problems = [];
+const REGISTRY_KEYS = ['comment', 'name', 'displayName', 'description', 'developerName', 'category', 'capabilities', 'brandColor', 'composerIcon', 'logo', 'websiteURL', 'homepage', 'repository', 'license', 'author', 'keywordsBase', 'entries'];
+const ENTRY_KEYS = ['name', 'zh', 'en', 'site', 'excludeFrom'];
+const ZH_KEYS = ['menuLabel', 'prompt', 'deliverables'];
+for (const key of Object.keys(registry)) {
+  if (!REGISTRY_KEYS.includes(key)) problems.push('registry 顶层只允许通用字段，发现宿主专用字段: ' + key);
+}
+if (typeof registry.description !== 'string' || !registry.description.trim()) problems.push('registry 缺少通用 description');
+if (!Array.isArray(registry.capabilities) || registry.capabilities.length === 0) problems.push('registry 缺少非空 capabilities');
 if (JSON.stringify(skillDirs) !== JSON.stringify(sortedNames)) {
   problems.push('skills/ 目录与 registry 不一致：目录多出=' + skillDirs.filter((n) => !sortedNames.includes(n)).join(',') + '；registry 多出=' + sortedNames.filter((n) => !skillDirs.includes(n)).join(','));
 }
@@ -326,13 +274,48 @@ const seen = new Set();
 for (const e of entries) {
   if (seen.has(e.name)) problems.push('registry 存在重复入口: ' + e.name);
   seen.add(e.name);
-  for (const field of ['zh.menuLabel', 'zh.prompt', 'zh.opencodeDetail', 'zh.deliverables', 'en.menu', 'en.deliverables', 'site.title', 'site.description', 'site.color', 'site.readmeAnchor']) {
+  for (const key of Object.keys(e)) {
+    if (!ENTRY_KEYS.includes(key)) problems.push('entry ' + e.name + ' 含未知字段: ' + key);
+  }
+  for (const key of Object.keys(e.zh || {})) {
+    if (!ZH_KEYS.includes(key)) problems.push('entry ' + e.name + ' 的 zh 含未知字段: ' + key);
+  }
+  for (const field of ['zh.menuLabel', 'zh.prompt', 'zh.deliverables', 'en.menu', 'en.deliverables', 'site.title', 'site.description', 'site.color', 'site.readmeAnchor']) {
     const [a, b] = field.split('.');
     if (!e[a] || typeof e[a][b] !== 'string' || !e[a][b].trim()) problems.push('entry ' + e.name + ' 缺少 ' + field);
   }
   if (e.site && !['cyan', 'violet', 'gold', 'pink', 'blue'].includes(e.site.color)) problems.push('entry ' + e.name + ' 的 site.color 不受支持');
   if (e.excludeFrom && !Object.keys(e.excludeFrom).every((h) => ['cursor', 'workbuddy'].includes(h))) problems.push('entry ' + e.name + ' 的 excludeFrom 含未知宿主');
 }
+
+const PLUGIN_KEYS = ['$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords', 'extensions'];
+const PLUGIN_NAME_RE = /^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/;
+if (pluginManifest.$schema !== PLUGIN_SCHEMA) problems.push('pluginManifest.$schema 不是 Agent Plugins 1.0.0');
+if (typeof pluginManifest.name !== 'string' || !PLUGIN_NAME_RE.test(pluginManifest.name)) problems.push('pluginManifest.name 不符合 Agent Plugins 命名规则');
+for (const key of Object.keys(pluginManifest)) {
+  if (!PLUGIN_KEYS.includes(key)) problems.push('pluginManifest 含不允许的顶层字段: ' + key);
+}
+for (const field of ['version', 'description', 'homepage', 'repository', 'license']) {
+  if (typeof pluginManifest[field] !== 'string' || !pluginManifest[field].trim()) problems.push('pluginManifest.' + field + ' 缺失或不是字符串');
+}
+for (const key of Object.keys(pluginManifest.author || {})) {
+  if (!['name', 'email', 'url'].includes(key)) problems.push('pluginManifest.author 含不允许的字段: ' + key);
+}
+if (!Array.isArray(pluginManifest.keywords) || pluginManifest.keywords.some((k) => typeof k !== 'string')) problems.push('pluginManifest.keywords 必须是字符串数组');
+const extension = pluginManifest.extensions && pluginManifest.extensions[EXTENSION_NAMESPACE];
+if (!extension || typeof extension !== 'object' || Array.isArray(extension)) {
+  problems.push('pluginManifest.extensions.' + EXTENSION_NAMESPACE + ' 缺失或不是对象');
+} else {
+  if (!Array.isArray(extension.capabilities) || extension.capabilities.length === 0) problems.push('extension.capabilities 为空');
+  if (!Array.isArray(extension.defaultPrompt) || extension.defaultPrompt.length !== entries.length) problems.push('extension.defaultPrompt 与 entries 数量不一致');
+  for (const term of ['/project-guide', '/interview']) {
+    if (!Array.isArray(extension.defaultPrompt) || !extension.defaultPrompt.some((p) => String(p).includes(term))) problems.push('extension.defaultPrompt 缺少 ' + term);
+  }
+  for (const field of ['composerIcon', 'logo']) {
+    if (typeof extension[field] !== 'string' || !existsSync(join(ROOT, extension[field]))) problems.push('extension.' + field + ' 指向不存在的资源');
+  }
+}
+
 for (const t of regionTargets) {
   const text = read(t.rel);
   const token = t.kind === 'html' ? '<!-- catalog:' + t.id + ':begin -->' : '# catalog:' + t.id + ':begin';
@@ -345,13 +328,17 @@ if (problems.length) {
 }
 
 // ------------------------------------------------ write or stage
+const manifestText = json(pluginManifest);
+const PLUGIN_MANIFEST_TARGETS = [
+  '.claude-plugin/plugin.json',
+  '.codex-plugin/plugin.json',
+  '.trae-plugin/plugin.json',
+  '.opencode-plugin/plugin.json',
+  '.qoder-plugin/plugin.json',
+];
 const fileTargets = [
-  ['.codex-plugin/plugin.json', json(codex)],
-  ['.trae-plugin/plugin.json', json(trae)],
-  ['.claude-plugin/plugin.json', json(claude)],
+  ...PLUGIN_MANIFEST_TARGETS.map((rel) => [rel, manifestText]),
   ['.claude-plugin/marketplace.json', json(marketplace)],
-  ['.opencode-plugin/plugin.json', json(opencode)],
-  ['.qoder-plugin/plugin.json', json(qoder)],
   ['package.json', json(nextPkg)],
 ];
 for (const [rel, next] of fileTargets) stage(rel, read(rel), next);

@@ -11,6 +11,7 @@ on:
       - '.qoder-plugin/**'
       - '.cursor-skills/**'
       - '.workbuddy-plugin/**'
+      - '.githooks/**'
       - 'skills.registry.json'
       - 'package.json'
       - 'assets/application-tracker.html'
@@ -36,6 +37,7 @@ on:
       - '.qoder-plugin/**'
       - '.cursor-skills/**'
       - '.workbuddy-plugin/**'
+      - '.githooks/**'
       - 'skills.registry.json'
       - 'package.json'
       - 'assets/application-tracker.html'
@@ -60,6 +62,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check git hook syntax
+        run: bash -n .githooks/pre-push
 
       - name: Set up Python
         uses: actions/setup-python@v5

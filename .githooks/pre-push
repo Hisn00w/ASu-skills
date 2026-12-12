@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# ASu-skills pre-push hook: regenerate every derived manifest before pushing.
+# Generated files are tracked; if they change, the push is blocked until the
+# regenerated files are committed.
+set -u
+
+ROOT="$(git rev-parse --show-toplevel)" || exit 0
+cd "$ROOT" || exit 0
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: 需要 Node.js 才能同步技能清单，已阻止本次推送。" >&2
+  echo "pre-push: 安装 Node.js 后重试，或使用 git push --no-verify 绕过。" >&2
+  exit 1
+fi
+
+if ! node scripts/sync-skill-catalog.mjs; then
+  echo "pre-push: 技能清单同步失败，已阻止本次推送。" >&2
+  exit 1
+fi
+
+GENERATED_PATHS=(
+  .claude-plugin/plugin.json
+  .codex-plugin/plugin.json
+  .trae-plugin/plugin.json
+  .opencode-plugin/plugin.json
+  .qoder-plugin/plugin.json
+  .claude-plugin/marketplace.json
+  package.json
+  README.md
+  README_en.md
+  docs/index.html
+  .opencode-plugin/install-opencode.py
+  .cursor-skills/install.sh
+  .cursor-skills/install.ps1
+  .cursor-skills/install.md
+  .workbuddy-plugin/install.sh
+  .workbuddy-plugin/install.ps1
+  .workbuddy-plugin/install.md
+  .github/ISSUE_TEMPLATE/bug_report.yml
+  .github/ISSUE_TEMPLATE/feature_request.yml
+)
+
+STATUS="$(git status --porcelain -- "${GENERATED_PATHS[@]}")"
+if [ -n "$STATUS" ]; then
+  echo "pre-push: 生成文件已自动重新同步，但存在未提交变更：" >&2
+  printf '%s\n' "$STATUS" >&2
+  echo "pre-push: 请 git add 上述文件并提交后重新 push。" >&2
+  exit 1
+fi
+
+exit 0

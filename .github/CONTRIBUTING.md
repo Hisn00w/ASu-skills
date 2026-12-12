@@ -28,7 +28,8 @@
 ## 项目结构说明
 
 - **skill 入口**：以 `skills.registry.json` 作为唯一事实源。
-  - 新增、删除或重命名 skill 入口时，先更新根目录 `skills.registry.json`，再运行 `npm run sync:skills` 同步各插件清单、安装脚本、Issue 模板与 README 总览，并确认 `npm run sync:skills --check` 通过；
+  - 新增、删除或重命名 skill 入口时，先更新根目录 `skills.registry.json`，再运行 `npm run sync:skills` 同步各插件清单、安装脚本、Issue 模板与 README 总览，并确认 `npm run sync:skills:check` 通过；
+  - 首次 clone 后运行 `npm run hooks:install`（或在仓库内执行 `npm install`）安装 `pre-push` 钩子；push 前会自动运行同步，生成文件未提交时会阻止推送；五个 `*-plugin/plugin.json` 内容完全一致，禁止手改；
   - README 中 [第一次使用：从哪个入口开始](../README.md#第一次使用：从哪个入口开始)，仍需手动维护。（后续可能会修）
 - **HTML 模板**：`assets/asu-resume/template.html` 与 `assets/templates-html/` 下的模板都是内容壳，共享外框统一位于 `assets/frame/`：
   - 字体、字号、颜色、加粗、照片、自动保存、状态提示、重置、保存 HTML 与导出 PDF 等公共功能只在共享外框维护；`assets/frame/asu/` 只保留 ASu 版式与页面模式扩展；
