@@ -8,8 +8,9 @@
  *
  * 由 skills.registry.json 生成：
  *   - .claude-plugin/plugin.json / .codex-plugin/plugin.json / .trae-plugin/plugin.json /
- *     .opencode-plugin/plugin.json / .qoder-plugin/plugin.json（五份内容完全一致）
- *   - .claude-plugin/marketplace.json
+ *     .opencode-plugin/plugin.json / .qoder-plugin/plugin.json / .zcode-plugin/plugin.json
+ *     （六份内容完全一致）
+ *   - .claude-plugin/marketplace.json（Claude Code 市场）
  *   - package.json 的 keywords
  *   - .opencode-plugin/install-opencode.py 的 SKILL_NAMES 与触发词输出
  *   - .cursor-skills/install.sh / install.ps1 的技能数组、数量文案与输出
@@ -329,6 +330,7 @@ const PLUGIN_MANIFEST_TARGETS = [
   '.trae-plugin/plugin.json',
   '.opencode-plugin/plugin.json',
   '.qoder-plugin/plugin.json',
+  '.zcode-plugin/plugin.json',
 ];
 const fileTargets = [
   ...PLUGIN_MANIFEST_TARGETS.map((rel) => [rel, manifestText]),

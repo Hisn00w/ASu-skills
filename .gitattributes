@@ -5,6 +5,7 @@
 .claude-plugin/*.json text eol=lf
 .opencode-plugin/*.json text eol=lf
 .qoder-plugin/*.json text eol=lf
+.zcode-plugin/*.json text eol=lf
 package.json text eol=lf
 skills.registry.json text eol=lf
 .githooks/* text eol=lf

@@ -7,7 +7,7 @@ ASu-skills 是中文求职工作流插件，包含开源贡献、证据复盘、
 ## 修改规则
 
 - 修改前先检查当前分支、工作区状态和远程更新。
-- 所有 `*-plugin/plugin.json` 由 `skills.registry.json` 生成且五份内容完全一致，禁止手改；`skills.registry.json` 只允许通用字段，不添加任何宿主专用条目。修改入口后运行 `npm run sync:skills`；首次 clone 后运行 `npm run hooks:install`，`pre-push` 钩子会在推送前自动同步。
+- 所有 `*-plugin/plugin.json` 由 `skills.registry.json` 生成且六份内容完全一致，禁止手改；`skills.registry.json` 只允许通用字段，不添加任何宿主专用条目。修改入口后运行 `npm run sync:skills`；首次 clone 后运行 `npm run hooks:install`，`pre-push` 钩子会在推送前自动同步。
 - `assets/asu-resume-template.html` 是 `/make-resume` 的默认只读母版。生成用户专属简历时复制模板，不直接修改母版。
 - README 中的图片使用仓库内相对路径，图片资源放在 `assets/` 下。
 - 品牌 Logo 优先使用 `@lobehub/icons` 或 `@lobehub/icons-static-svg` 的 SVG，不自行绘制或使用低清截图。

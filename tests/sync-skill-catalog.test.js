@@ -38,6 +38,7 @@ const PLUGIN_PATHS = [
   '.trae-plugin/plugin.json',
   '.opencode-plugin/plugin.json',
   '.qoder-plugin/plugin.json',
+  '.zcode-plugin/plugin.json',
 ];
 const EXTENSION_NAMESPACE = 'com.github.hisn00w.asu-skills';
 
@@ -149,6 +150,7 @@ test('generated catalog files use LF line endings', () => {
     '.claude-plugin/marketplace.json',
     '.opencode-plugin/plugin.json',
     '.qoder-plugin/plugin.json',
+    '.zcode-plugin/plugin.json',
     'package.json',
     '.opencode-plugin/install-opencode.py',
     '.cursor-skills/install.sh',

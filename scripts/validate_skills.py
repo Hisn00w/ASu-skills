@@ -15,7 +15,7 @@
      interface.display_name、interface.short_description、interface.default_prompt；
   6. SKILL.md 中引用的本地 references / assets 路径实际存在
      （仅检查相对路径，跳过 http(s)/mailto/锚点）；
-  7. 5 个 *-plugin/plugin.json 是合法 JSON、内容完全一致，且符合
+  7. 6 个 *-plugin/plugin.json 是合法 JSON、内容完全一致，且符合
      Agent Plugins 1.0.0 核心字段与共享 extensions；marketplace.json 有效；
   8. assets/templates-html/ 外框解耦结构完整：assets/frame/ 公共部件存在、
      壳文件数量 == 18。交付产物的一致性由 inline-template.mjs 的确定性
@@ -41,6 +41,7 @@ CLAUDE_PLUGIN_MANIFEST = REPO_ROOT / ".claude-plugin" / "plugin.json"
 CLAUDE_MARKETPLACE_MANIFEST = REPO_ROOT / ".claude-plugin" / "marketplace.json"
 OPENCODE_PLUGIN_MANIFEST = REPO_ROOT / ".opencode-plugin" / "plugin.json"
 QODER_PLUGIN_MANIFEST = REPO_ROOT / ".qoder-plugin" / "plugin.json"
+ZCODE_PLUGIN_MANIFEST = REPO_ROOT / ".zcode-plugin" / "plugin.json"
 REGISTRY_MANIFEST = REPO_ROOT / "skills.registry.json"
 
 PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
@@ -51,6 +52,7 @@ UNIFIED_PLUGIN_MANIFESTS = [
     TRAE_PLUGIN_MANIFEST,
     OPENCODE_PLUGIN_MANIFEST,
     QODER_PLUGIN_MANIFEST,
+    ZCODE_PLUGIN_MANIFEST,
 ]
 PLUGIN_MANIFEST_KEYS = {
     "$schema", "name", "version", "description", "author", "homepage",
@@ -537,7 +539,7 @@ def check_marketplace_manifest(path: Path, label: str, report: Report) -> None:
 
 
 def check_unified_plugin_manifest(report: Report) -> None:
-    """校验 5 个 *-plugin/plugin.json 完全一致且符合 Agent Plugins 1.0.0。"""
+    """校验 6 个 *-plugin/plugin.json 完全一致且符合 Agent Plugins 1.0.0。"""
     manifests: List[dict] = []
     for path in UNIFIED_PLUGIN_MANIFESTS:
         label = str(path.relative_to(REPO_ROOT))
@@ -557,9 +559,9 @@ def check_unified_plugin_manifest(report: Report) -> None:
         for manifest in manifests
     }
     if len(serialized) == 1:
-        report.add(True, "", "5 个 plugin.json 内容完全一致")
+        report.add(True, "", "6 个 plugin.json 内容完全一致")
     else:
-        report.add(False, "", "5 个 plugin.json 内容不完全一致")
+        report.add(False, "", "6 个 plugin.json 内容不完全一致")
         return
 
     manifest = manifests[0]

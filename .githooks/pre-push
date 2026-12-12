@@ -24,6 +24,7 @@ GENERATED_PATHS=(
   .trae-plugin/plugin.json
   .opencode-plugin/plugin.json
   .qoder-plugin/plugin.json
+  .zcode-plugin/plugin.json
   .claude-plugin/marketplace.json
   package.json
   README.md
