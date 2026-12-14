@@ -14,6 +14,8 @@
     "check:asu-resume": "node skills/make-resume/scripts/build-asu-resume.mjs --check",
     "build:templates": "node skills/make-resume/scripts/inline-template.mjs --all dist/templates",
     "build:latex-resume": "node scripts/build-latex-resume.mjs",
+    "hooks:install": "node scripts/install-git-hooks.mjs",
+    "prepare": "node scripts/install-git-hooks.mjs",
     "sync:skills": "node scripts/sync-skill-catalog.mjs",
     "sync:skills:check": "node scripts/sync-skill-catalog.mjs --check",
     "validate:skills": "python3 scripts/validate_skills.py",
