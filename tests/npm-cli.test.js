@@ -45,6 +45,20 @@ test("dry-run does not create the target directory", (t) => {
   assert.equal(fs.existsSync(path.join(home, ".cursor")), false);
 });
 
+test("preflights all target conflicts before installing any product", (t) => {
+  const home = tempHome(t);
+  const skill = path.join(home, ".codex", "skills", "contributor");
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(skill, "SKILL.md"), "custom\n", "utf8");
+
+  const result = cli(["install", "--all"], home);
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /contributor/);
+  assert.equal(fs.existsSync(path.join(home, ".agents")), false);
+  assert.equal(fs.readFileSync(path.join(skill, "SKILL.md"), "utf8"), "custom\n");
+});
+
 test("refuses to overwrite an unmanaged skill without --force", (t) => {
   const home = tempHome(t);
   const skill = path.join(home, ".agents", "skills", "contributor");
