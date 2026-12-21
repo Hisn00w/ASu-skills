@@ -30,7 +30,7 @@
 
 ## Logo 资源
 
-共享 Logo 统一放在 `../../assets/logos/`，文件名使用小写英文或品牌英文名，并与简历内容解耦。这里不维护固定的品牌清单：生成简历时应以该目录中实际存在的 SVG 文件为准，避免文档列出的文件名与共享资源发生漂移。获取 AI、模型、平台或公司 Logo 时，优先遵循 [LobeHub Icons 技能说明](https://lobehub.com/icons/skill.md)，使用 `@lobehub/icons` 或 `@lobehub/icons-static-svg` 的 SVG/CDN 资源。
+共享 Logo 统一放在 `../../assets/logos/`，文件名使用小写英文或品牌英文名，并与简历内容解耦。这里不维护固定的品牌清单：生成简历时应以该目录中实际存在的 SVG 文件为准，避免文档列出的文件名与共享资源发生漂移。获取 AI、模型、平台或公司 Logo 时，优先遵循 [LobeHub Icons 技能说明](https://github.com/lobehub/lobe-icons/blob/master/skills/SKILL.md)，使用 `@lobehub/icons` 或 `@lobehub/icons-static-svg` 的 SVG/CDN 资源。
 
 生成用户专属简历时，先检查共享目录中的实际文件，并仅为能够确认的品牌匹配 Logo；目录中没有对应资源时，从 `@lobehub/icons` 或 `@lobehub/icons-static-svg` 获取官方 SVG，并复制到用户 HTML 同级的 `logos/<brand>.svg`，由 HTML 通过相对路径引用。这样用户移动、预览或导出简历时不依赖仓库目录和网络。只有品牌无法确认或 LobeHub 没有可用资源时才显示纯文字公司条，不要用相似公司的 Logo 代替。
 
