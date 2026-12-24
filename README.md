@@ -180,6 +180,8 @@ npx github:Hisn00w/ASu-skills install --codex
 
 `/make-resume` 专门负责全部简历文件交付。未指定模板时默认使用 ASu 单栏高密度技术简历模板；用户可以指定仓库内其他模板、本地 HTML 或上传参考截图。它最终生成真正可编辑的 HTML，而不是把截图嵌入页面。
 
+可指定[初筛版或技术面版](skills/great-resume/references/resume-audience.md)，也可以说“用同一份经历做一页 HR 初筛版和一份技术面版，分别生成可编辑 HTML”。只改文案时用 `/great-resume`。未指定阅读对象时沿用原流程。
+
 支持：
 
 - 18 个中文 HTML 模板；
