@@ -15,8 +15,8 @@
      interface.display_name、interface.short_description、interface.default_prompt；
   6. SKILL.md 中引用的本地 references / assets 路径实际存在
      （仅检查相对路径，跳过 http(s)/mailto/锚点）；
-  7. .codex-plugin/.trae-plugin/.claude-plugin/.opencode-plugin/.qoder-plugin 清单是合法 JSON，
-     且关键字段、入口列表与本地资源引用有效；
+  7. 6 个 *-plugin/plugin.json 是合法 JSON、内容完全一致，且符合
+     Agent Plugins 1.0.0 核心字段与共享 extensions；marketplace.json 有效；
   8. assets/templates-html/ 外框解耦结构完整：assets/frame/ 公共部件存在、
      壳文件数量 == 18。交付产物的一致性由 inline-template.mjs 的确定性
      内联保证，不做产物与历史基准的比对。
@@ -41,7 +41,36 @@ CLAUDE_PLUGIN_MANIFEST = REPO_ROOT / ".claude-plugin" / "plugin.json"
 CLAUDE_MARKETPLACE_MANIFEST = REPO_ROOT / ".claude-plugin" / "marketplace.json"
 OPENCODE_PLUGIN_MANIFEST = REPO_ROOT / ".opencode-plugin" / "plugin.json"
 QODER_PLUGIN_MANIFEST = REPO_ROOT / ".qoder-plugin" / "plugin.json"
+ZCODE_PLUGIN_MANIFEST = REPO_ROOT / ".zcode-plugin" / "plugin.json"
 REGISTRY_MANIFEST = REPO_ROOT / "skills.registry.json"
+
+PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+PLUGIN_EXTENSION_NAMESPACE = "com.github.hisn00w.asu-skills"
+UNIFIED_PLUGIN_MANIFESTS = [
+    CLAUDE_PLUGIN_MANIFEST,
+    CODEX_PLUGIN_MANIFEST,
+    TRAE_PLUGIN_MANIFEST,
+    OPENCODE_PLUGIN_MANIFEST,
+    QODER_PLUGIN_MANIFEST,
+    ZCODE_PLUGIN_MANIFEST,
+]
+PLUGIN_MANIFEST_KEYS = {
+    "$schema", "name", "version", "description", "author", "homepage",
+    "repository", "license", "keywords", "extensions",
+}
+PLUGIN_AUTHOR_KEYS = {"name", "email", "url"}
+REGISTRY_KEYS = {
+    "comment", "name", "displayName", "description", "developerName",
+    "category", "capabilities", "brandColor", "composerIcon", "logo",
+    "websiteURL", "homepage", "repository", "license", "author",
+    "keywordsBase", "entries",
+}
+ENTRY_KEYS = {"name", "zh", "en", "site", "excludeFrom"}
+ZH_KEYS = {"menuLabel", "prompt", "deliverables"}
+MARKETPLACE_CONFLICT_KEYS = {
+    "version", "author", "homepage", "repository", "license", "keywords",
+    "displayName", "description",
+}
 
 DESCRIPTION_MAX_LEN = 500
 
@@ -458,140 +487,157 @@ def read_json_manifest(
     return manifest
 
 
-def check_manifest_description_mentions(
-    manifest: dict,
-    label: str,
-    required_terms: List[str],
-    report: Report,
-) -> None:
-    blob = json.dumps(manifest, ensure_ascii=False)
-    missing = [term for term in required_terms if term not in blob]
-    if missing:
-        report.add(False, "", f"{label} 未包含必要入口或关键词：" + ", ".join(missing))
-    else:
-        report.add(True, "", f"{label} 包含必要入口或关键词")
-
-
-def check_skill_plugin_manifest(
-    path: Path,
-    label: str,
-    report: Report,
-    required_default_prompt: Optional[str] = None,
-) -> None:
+def check_marketplace_manifest(path: Path, label: str, report: Report) -> None:
+    """校验 Claude marketplace.json：必填字段齐全，且不回写 plugin.json 元数据。"""
     manifest = read_json_manifest(path, label, report)
     if manifest is None:
         return
-
     if not isinstance(manifest, dict):
         report.add(False, "", f"{label} 顶层不是对象")
         return
 
     name = manifest.get("name")
-    if not name:
-        report.add(False, "", f"{label} 缺少 name 字段")
-    else:
+    if isinstance(name, str) and name.strip():
         report.add(True, "", f"{label} name={name!r}")
-
-    skills_field = manifest.get("skills", "")
-    if isinstance(skills_field, str) and skills_field:
-        skills_dir = REPO_ROOT / skills_field
-        if skills_dir.is_dir():
-            report.add(True, "", f"{label} skills 指向存在的目录（{skills_field}）")
-        else:
-            report.add(
-                False,
-                "",
-                f"{label} skills 指向的目录不存在：{skills_field}",
-            )
     else:
-        report.add(False, "", f"{label} 缺少 skills 字段")
+        report.add(False, "", f"{label} 缺少 name")
 
-    interface = manifest.get("interface", {})
-    if not isinstance(interface, dict):
-        report.add(False, "", f"{label} interface 不是对象")
+    owner = manifest.get("owner")
+    if isinstance(owner, dict) and isinstance(owner.get("name"), str) and owner["name"].strip():
+        report.add(True, "", f"{label} owner.name 非空")
+    else:
+        report.add(False, "", f"{label} owner 缺失或 owner.name 为空")
+
+    plugins = manifest.get("plugins")
+    if not isinstance(plugins, list) or not plugins:
+        report.add(False, "", f"{label} plugins 必须是非空数组")
         return
 
-    capabilities = interface.get("capabilities", [])
-    if isinstance(capabilities, list) and capabilities:
-        report.add(True, "", f"{label} interface.capabilities={capabilities}")
-    else:
-        report.add(False, "", f"{label} interface.capabilities 为空或非列表")
-
-    if required_default_prompt:
-        default_prompt = interface.get("defaultPrompt", [])
-        if isinstance(default_prompt, list) and any(
-            required_default_prompt in str(item) for item in default_prompt
-        ):
-            report.add(True, "", f"{label} defaultPrompt 包含 {required_default_prompt}")
-        else:
-            report.add(False, "", f"{label} defaultPrompt 未包含 {required_default_prompt}")
-
-    # icon / logo 等指向的本地资源应真实存在
-    for icon_field in ("composerIcon", "logo"):
-        icon_path = interface.get(icon_field)
-        if not icon_path:
+    for index, entry in enumerate(plugins, start=1):
+        if not isinstance(entry, dict):
+            report.add(False, "", f"{label} plugins[{index}] 不是对象")
             continue
-        resolved = (REPO_ROOT / icon_path).resolve()
-        if resolved.exists():
-            report.add(True, "", f"{label} interface.{icon_field} 指向存在的资源（{icon_path}）")
+        entry_name = entry.get("name")
+        if isinstance(entry_name, str) and entry_name.strip():
+            report.add(True, "", f"{label} plugins[{index}].name={entry_name!r}")
         else:
-            report.add(
-                False,
-                "",
-                f"{label} interface.{icon_field} 指向不存在的资源：{icon_path}",
-            )
+            report.add(False, "", f"{label} plugins[{index}] 缺少 name")
+
+        source = entry.get("source")
+        if isinstance(source, str) and source.startswith("./"):
+            report.add(True, "", f"{label} plugins[{index}].source={source!r}")
+        elif isinstance(source, dict) and source.get("source"):
+            report.add(True, "", f"{label} plugins[{index}].source 为对象")
+        else:
+            report.add(False, "", f"{label} plugins[{index}].source 缺失或不是合法相对路径")
+
+        conflicts = sorted(set(entry) & MARKETPLACE_CONFLICT_KEYS)
+        if conflicts:
+            report.add(False, "", f"{label} plugins[{index}] 含与 plugin.json 重复的字段：" + ", ".join(conflicts))
+        else:
+            report.add(True, "", f"{label} plugins[{index}] 未重复 plugin.json 元数据")
 
 
-def check_claude_manifest(path: Path, label: str, report: Report) -> None:
-    manifest = read_json_manifest(path, label, report)
-    if manifest is None:
-        return
-    if not isinstance(manifest, dict):
-        report.add(False, "", f"{label} 顶层不是对象")
-        return
-    check_manifest_description_mentions(manifest, label, ["project-guide", "interview"], report)
+def check_unified_plugin_manifest(report: Report) -> None:
+    """校验 6 个 *-plugin/plugin.json 完全一致且符合 Agent Plugins 1.0.0。"""
+    manifests: List[dict] = []
+    for path in UNIFIED_PLUGIN_MANIFESTS:
+        label = str(path.relative_to(REPO_ROOT))
+        manifest = read_json_manifest(path, label, report)
+        if manifest is None:
+            continue
+        if not isinstance(manifest, dict):
+            report.add(False, "", f"{label} 顶层不是对象")
+            continue
+        manifests.append(manifest)
 
-
-def check_opencode_manifest(skill_dirs: List[Path], report: Report) -> None:
-    label = ".opencode-plugin/plugin.json"
-    manifest = read_json_manifest(OPENCODE_PLUGIN_MANIFEST, label, report)
-    if manifest is None:
-        return
-    if not isinstance(manifest, dict):
-        report.add(False, "", f"{label} 顶层不是对象")
-        return
-
-    skills = manifest.get("skills", {})
-    if not isinstance(skills, dict):
-        report.add(False, "", f"{label} skills 不是对象")
-        return
-
-    skills_path = skills.get("path")
-    if isinstance(skills_path, str) and (REPO_ROOT / skills_path).is_dir():
-        report.add(True, "", f"{label} skills.path 指向存在的目录（{skills_path}）")
-    else:
-        report.add(False, "", f"{label} skills.path 缺失或指向不存在的目录")
-
-    entries = skills.get("entries", [])
-    if not isinstance(entries, list):
-        report.add(False, "", f"{label} skills.entries 不是列表")
+    if len(manifests) != len(UNIFIED_PLUGIN_MANIFESTS):
         return
 
-    entry_names = {
-        entry.get("name")
-        for entry in entries
-        if isinstance(entry, dict) and isinstance(entry.get("name"), str)
+    serialized = {
+        json.dumps(manifest, ensure_ascii=False, sort_keys=True)
+        for manifest in manifests
     }
-    expected_names = {skill_dir.name for skill_dir in skill_dirs}
-    missing = sorted(expected_names - entry_names)
-    if missing:
-        report.add(False, "", f"{label} skills.entries 缺少：" + ", ".join(missing))
+    if len(serialized) == 1:
+        report.add(True, "", "6 个 plugin.json 内容完全一致")
     else:
-        report.add(True, "", f"{label} skills.entries 覆盖全部 skill")
+        report.add(False, "", "6 个 plugin.json 内容不完全一致")
+        return
+
+    manifest = manifests[0]
+    label = "统一 plugin.json"
+    if manifest.get("$schema") == PLUGIN_SCHEMA:
+        report.add(True, "", f"{label} $schema 指向 Agent Plugins 1.0.0")
+    else:
+        report.add(False, "", f"{label} $schema 不是 Agent Plugins 1.0.0")
+
+    name = manifest.get("name")
+    if (
+        isinstance(name, str)
+        and 1 <= len(name) <= 64
+        and re.fullmatch(r"(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", name)
+    ):
+        report.add(True, "", f"{label} name={name!r}")
+    else:
+        report.add(False, "", f"{label} name 不符合 Agent Plugins 命名规则")
+
+    unknown = sorted(set(manifest) - PLUGIN_MANIFEST_KEYS)
+    if unknown:
+        report.add(False, "", f"{label} 含不允许的顶层字段：" + ", ".join(unknown))
+    else:
+        report.add(True, "", f"{label} 顶层字段合法")
+
+    author = manifest.get("author")
+    if isinstance(author, dict) and not (set(author) - PLUGIN_AUTHOR_KEYS):
+        report.add(True, "", f"{label} author 字段合法")
+    else:
+        report.add(False, "", f"{label} author 缺失或含不允许的字段")
+
+    keywords = manifest.get("keywords")
+    if isinstance(keywords, list) and all(isinstance(item, str) for item in keywords):
+        report.add(True, "", f"{label} keywords 为字符串数组")
+    else:
+        report.add(False, "", f"{label} keywords 不是字符串数组")
+
+    extensions = manifest.get("extensions")
+    extension = (
+        extensions.get(PLUGIN_EXTENSION_NAMESPACE)
+        if isinstance(extensions, dict)
+        else None
+    )
+    if not isinstance(extension, dict):
+        report.add(False, "", f"{label} 缺少共享扩展 {PLUGIN_EXTENSION_NAMESPACE}")
+        return
+    report.add(True, "", f"{label} 共享扩展存在")
+
+    capabilities = extension.get("capabilities")
+    if isinstance(capabilities, list) and capabilities:
+        report.add(True, "", f"{label} extension.capabilities={capabilities}")
+    else:
+        report.add(False, "", f"{label} extension.capabilities 为空或非列表")
+
+    default_prompt = extension.get("defaultPrompt")
+    has_project_guide = isinstance(default_prompt, list) and any(
+        "/project-guide" in str(item) for item in default_prompt
+    )
+    has_interview = isinstance(default_prompt, list) and any(
+        "/interview" in str(item) for item in default_prompt
+    )
+    if has_project_guide and has_interview:
+        report.add(True, "", f"{label} defaultPrompt 覆盖 project-guide/interview")
+    else:
+        report.add(False, "", f"{label} defaultPrompt 未覆盖 project-guide/interview")
+
+    for icon_field in ("composerIcon", "logo"):
+        icon_path = extension.get(icon_field)
+        if isinstance(icon_path, str) and (REPO_ROOT / icon_path).resolve().exists():
+            report.add(True, "", f"{label} extension.{icon_field} 指向存在的资源（{icon_path}）")
+        else:
+            report.add(False, "", f"{label} extension.{icon_field} 缺失或指向不存在的资源")
 
 
 def check_registry(skill_dirs: List[Path], report: Report) -> None:
-    """校验 skills.registry.json：入口名唯一、必备字段齐全、与 skills/ 目录一一对应。"""
+    """校验 skills.registry.json：顶层仅含通用字段，且与 skills/ 目录一一对应。"""
     label = "skills.registry.json"
     manifest = read_json_manifest(REGISTRY_MANIFEST, label, report)
     if manifest is None:
@@ -599,6 +645,25 @@ def check_registry(skill_dirs: List[Path], report: Report) -> None:
     if not isinstance(manifest, dict):
         report.add(False, "", f"{label} 顶层不是对象")
         return
+
+    unknown = sorted(set(manifest) - REGISTRY_KEYS)
+    if unknown:
+        report.add(False, "", f"{label} 含宿主专用字段：" + ", ".join(unknown))
+    else:
+        report.add(True, "", f"{label} 只含通用字段")
+
+    description = manifest.get("description")
+    if isinstance(description, str) and description.strip():
+        report.add(True, "", f"{label} description 非空")
+    else:
+        report.add(False, "", f"{label} 缺少通用 description")
+
+    capabilities = manifest.get("capabilities")
+    if isinstance(capabilities, list) and capabilities:
+        report.add(True, "", f"{label} capabilities 非空")
+    else:
+        report.add(False, "", f"{label} 缺少非空 capabilities")
+
     entries = manifest.get("entries")
     if not isinstance(entries, list) or not entries:
         report.add(False, "", f"{label} 缺少非空 entries 列表")
@@ -617,14 +682,21 @@ def check_registry(skill_dirs: List[Path], report: Report) -> None:
             report.add(False, "", f"{label} 重复入口: {name}")
         seen.add(name)
         actual.add(name)
+        unknown_entry = sorted(set(entry) - ENTRY_KEYS)
+        if unknown_entry:
+            report.add(False, "", f"{label} 入口 {name} 含宿主专用字段：" + ", ".join(unknown_entry))
         zh = entry.get("zh")
+        if isinstance(zh, dict):
+            unknown_zh = sorted(set(zh) - ZH_KEYS)
+            if unknown_zh:
+                report.add(False, "", f"{label} 入口 {name} 的 zh 含宿主专用字段：" + ", ".join(unknown_zh))
         en = entry.get("en")
-        for field in ("menuLabel", "prompt", "opencodeDetail", "deliverables"):
-            value = (zh or {}).get(field) if isinstance(zh, dict) else None
+        for field in ("menuLabel", "prompt", "deliverables"):
+            value = zh.get(field) if isinstance(zh, dict) else None
             if not isinstance(value, str) or not value.strip():
                 report.add(False, "", f"{label} 入口 {name} 缺少 zh.{field}")
         for field in ("menu", "deliverables"):
-            value = (en or {}).get(field) if isinstance(en, dict) else None
+            value = en.get(field) if isinstance(en, dict) else None
             if not isinstance(value, str) or not value.strip():
                 report.add(False, "", f"{label} 入口 {name} 缺少 en.{field}")
     expected = {d.name for d in skill_dirs}
@@ -683,31 +755,12 @@ def main() -> int:
     for skill_dir in skill_dirs:
         check_skill(skill_dir, report)
 
-    check_skill_plugin_manifest(
-        CODEX_PLUGIN_MANIFEST,
-        ".codex-plugin/plugin.json",
-        report,
-        required_default_prompt="/project-guide",
-    )
-    check_skill_plugin_manifest(
-        TRAE_PLUGIN_MANIFEST,
-        ".trae-plugin/plugin.json",
-        report,
-        required_default_prompt="/project-guide",
-    )
-    check_skill_plugin_manifest(
-        QODER_PLUGIN_MANIFEST,
-        ".qoder-plugin/plugin.json",
-        report,
-        required_default_prompt="/project-guide",
-    )
-    check_claude_manifest(CLAUDE_PLUGIN_MANIFEST, ".claude-plugin/plugin.json", report)
-    check_claude_manifest(
+    check_unified_plugin_manifest(report)
+    check_marketplace_manifest(
         CLAUDE_MARKETPLACE_MANIFEST,
         ".claude-plugin/marketplace.json",
         report,
     )
-    check_opencode_manifest(skill_dirs, report)
     check_registry(skill_dirs, report)
     check_templates(report)
 
