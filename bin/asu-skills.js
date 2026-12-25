@@ -89,17 +89,25 @@ function normalizeProduct(product) {
 function install(options) {
   validatePackage();
   const products = options.all ? PRODUCTS : [options.product || "agents"];
-  for (const product of products) {
-    const target = resolveTarget(product, options);
-    if (options.dryRun) {
+  const targets = products.map((product) => ({
+    product,
+    target: resolveTarget(product, options),
+  }));
+
+  if (options.dryRun) {
+    for (const { product, target } of targets) {
       console.log(`[dry-run] ${product}: ${target.skillsRoot}`);
-      continue;
     }
-    installTarget(product, target, options.force);
+    return;
   }
+
+  const installations = targets.map(({ product, target }) =>
+    prepareInstallation(product, target, options.force),
+  );
+  installations.forEach(installTarget);
 }
 
-function installTarget(product, target, force) {
+function prepareInstallation(product, target, force) {
   const manifestPath = path.join(target.platformRoot, MANIFEST);
   const previous = readManifest(manifestPath);
   const managedSkills = new Set(previous?.skills || []);
@@ -125,6 +133,10 @@ function installTarget(product, target, force) {
     );
   }
 
+  return { product, target, manifestPath, sharedFiles };
+}
+
+function installTarget({ product, target, manifestPath, sharedFiles }) {
   fs.mkdirSync(target.skillsRoot, { recursive: true });
   for (const skill of SKILLS) {
     const source = path.join(PACKAGE_ROOT, "skills", skill);
