@@ -52,6 +52,14 @@ cases:
     expected: evidence-recap
     note: 效果证据分类与个人责任边界属于 /evidence-recap。
 
+  - prompt: "把这段项目经历改成 HR 初筛版，只给我文案"
+    expected: great-resume
+    note: 指定阅读对象，只改写经历，不生成文件。
+
+  - prompt: "用同一份经历做 HR 初筛版和技术面版，分别生成可编辑 HTML 简历"
+    expected: make-resume
+    note: 两版共用事实，分别交付简历文件。
+
   - prompt: "帮我做一份普通后端简历"
     expected: make-resume
     note: 一般简历制作与模板选择，归 /make-resume。
