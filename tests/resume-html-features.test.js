@@ -48,6 +48,28 @@ test('make-resume delivery HTML includes local save and photo-frame states', () 
   assert.match(result.stdout, /showSaveFilePicker/);
 });
 
+test('inline-template inserts the toolbar when content starts on the same line as body', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'resume-inline-body-'));
+  try {
+    const template = '01-大厂极简简历模板.html';
+    const source = read('assets', 'templates-html', template);
+    const shell = join(temp, 'content.html');
+    const sameLine = source.replace(/(<body[^>]*)>\r?\n[ \t]*/, '$1 data-label="a > b">');
+    assert.notEqual(sameLine, source);
+    writeFileSync(shell, sameLine);
+
+    const result = spawnSync(process.execPath, ['skills/make-resume/scripts/inline-template.mjs', shell], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('data-label="a > b">'), 'the body opening tag should stay intact');
+    assert.ok(/data-action="save"[^>]*>保存 HTML</.test(result.stdout), 'delivery HTML is missing the Save HTML button');
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
 test('make-resume default ASu template saves HTML and hides the photo placeholder when appropriate', () => {
   const html = read('assets', 'asu-resume-template.html');
   const source = read('assets', 'asu-resume', 'template.html');
