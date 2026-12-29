@@ -55,7 +55,9 @@ function inlineOne(shellPath) {
 
   // 3) 注入顶部工具栏（壳文件 body 顶部）
   const toolbar = fs.readFileSync(path.join(frameDir, 'toolbar.html'), 'utf8');
-  out = out.replace(/<body[^>]*>\r?\n/, (m) => m + toolbar);
+  out = out.replace(/<body(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?>(\r?\n)?/i, (match, lineBreak) => {
+    return match + (lineBreak ? '' : eol) + toolbar;
+  });
 
   // 4) 注入编辑脚本（</body> 前）
   const editor = fs.readFileSync(path.join(frameDir, 'editor.js'), 'utf8');
