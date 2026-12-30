@@ -14,7 +14,6 @@
 
 <div align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Hisn00w/ASu-skills?logo=github" alt="License: MIT"></a>
-  <a href="https://deepwiki.com/Hisn00w/ASu-skills"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
   <a href="https://www.dsh.so/artifact/asu-skills"><img src="https://www.dsh.so/badge/asu-skills.svg" alt="dsh.so security"></a>
   <a href="https://www.dsh.so/artifact/asu-skills"><img src="https://www.dsh.so/badge/install/asu-skills.svg" alt="dsh.so install"></a>
   <br>
@@ -70,13 +69,13 @@ ASu-skills 现在是一个插件包。安装后会提供九个可单独调用的
 
 ASu-skills 同时支持 Codex、Claude Code、DeepSeek Harness Desktop、TraeWork 和 Qoder，另有 Cursor、OpenCode 与 WorkBuddy 的轻量桥接入口。所有入口共用同一套 `skills/`、`assets/` 和 `references/`；入口清单以根目录 `skills.registry.json` 为单一事实源，由 `npm run sync:skills` 生成并对账（CI 以 `--check` 校验）。
 
-使用 npm CLI 可以一次安装九个技能及其共享资源。包正式发布前，也可以直接从 GitHub 运行：
+使用 npm CLI 可以一次安装九个技能及其共享资源（需要 Node.js 22.19.0 或更高的 22.x 版本，或 Node.js 24.0.0 及以上）。当前可直接从 GitHub 运行：
 
 ```bash
 npx github:Hisn00w/ASu-skills install --codex
 ```
 
-发布到 npm 后可改用 `npx asu-skills install --codex`。CLI 默认安装到 `~/.agents/skills`；也支持 `--claude-code`、`--cursor`、`--opencode`、`--workbuddy`、`--project`、`--dry-run` 和 `doctor`。运行 `npx asu-skills --help` 查看完整参数。遇到同名但不属于 ASu-skills 的技能目录时，安装会停止；请先备份，确认后再使用 `--force`。
+包发布到 npm 后可改用 `npx asu-skills install --codex`。CLI 默认安装到 `~/.agents/skills`；也支持 `--claude-code`、`--cursor`、`--opencode`、`--workbuddy`、`--all`（安装到全部 CLI 支持的平台）、`--project`、`--path`、`--dry-run` 和 `doctor`。当前运行 `npx github:Hisn00w/ASu-skills --help` 查看完整参数。遇到同名但不属于 ASu-skills 的技能目录时，安装会停止；请先备份，确认后再使用 `--force`。
 
 | 平台        | 安装入口                                                                                 | 安装后操作                              | 卸载方式                                      |
 | ----------- | ---------------------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------- |
@@ -315,11 +314,6 @@ npx github:Hisn00w/ASu-skills install --codex
 
 **重要提醒：本项目禁止滥用技能批量投递、骚扰 HR，或发送千篇一律、夸大包装的开场白。请只基于真实经历，针对具体岗位进行适度、个性化沟通；堆砌 GitHub Star、过度包装经历并直接发送的文案，容易引起 HR 反感，也可能损害求职者和项目的信誉。`/job-apply` 只用于用户明确确认的单个职位申请，技能不会绕过确认、批量提交，也不会代替用户发送未经审核的消息。**
 
-<div align="center">
-  <img src="assets/hr-opening-warning.jpg" alt="HR 反感模板化求职开场白示例" width="420">
-  <p><em>反面示例：模板化、夸大式开场白容易引起反感，请勿照搬。</em></p>
-</div>
-
 `/job-apply` 用已确认的简历资料填写一个具体招聘网站的申请表，支持页面读取、字段映射、文本填写、下拉选择、简历/作品附件上传和提交前核对。默认停在最终提交按钮前，不会因为“帮我填简历”就替用户投递。
 
 <img src="assets/job-apply-form-example.png" alt="校招申请表填写示例" width="900" />
@@ -330,7 +324,7 @@ npx github:Hisn00w/ASu-skills install --codex
 
 如果希望操作自己已经登录的 Chrome 或 Edge，可以安装并启用官方 [Kimi WebBridge](https://www.kimi.com/products/kimi-webbridge)。它通过浏览器扩展、本机 daemon 和 Chrome DevTools Protocol 连接浏览器，登录会话和页面内容保留在本机。
 
-如果使用 ChatGPT/Codex 的浏览器控制能力，也可以安装并启用 [ChatGPT 浏览器扩展（Microsoft Edge Add-ons）](https://microsoftedge.microsoft.com/addons/detail/chatgpt/odlomjlbamekndcpllcnffbgeohgkmjh)（Chrome 扩展商店已下架，目前使用 Edge 扩展商店），再按照宿主应用中的浏览器控制页面完成连接。两种方式任选其一即可，不需要同时安装。
+如果使用 ChatGPT/Codex 的浏览器控制能力，可以安装官方 [ChatGPT Chrome 浏览器扩展](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg)，并按照[官方浏览器使用说明](https://help.openai.com/en/articles/20001277-using-the-built-in-browser-in-the-chatgpt-desktop-app)完成连接。与 Kimi WebBridge 任选其一即可，不需要同时安装。
 
 ### 典型用法
 
@@ -440,13 +434,6 @@ asu-skills/
 特别感谢 [L7WD3-Xiao](https://github.com/L7WD3-Xiao) 对本项目的维护与支持。
 
 ## 致谢
-
-感谢以下小红书博主的公开分享与启发：
-
-- [**阿酥在coding**](https://xhslink.cn/m/2LHuLJZ30b2)：关于 Coding 面试经验的分享；
-- [**Hi Mr Lonely**](https://xhslink.cn/m/3kVQDyUJ6of)：关于简历包装与求职表达的分享。
-
-本插件对相关内容进行了整理、结构化和合规化改写，用于形成可复用的求职工作流。
 
 感谢 [LobeHub/lobe-icons](https://github.com/lobehub/lobe-icons) 提供开源品牌图标资源；本插件按其技能说明优先使用 `@lobehub/icons` 及静态 SVG/CDN 资源。
 
