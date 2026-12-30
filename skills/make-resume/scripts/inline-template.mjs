@@ -31,6 +31,77 @@ const FRAME_LINK = '<link rel="stylesheet" href="../frame/base.css">';
 // 壳文件预览专用的 SHELL-ONLY 规则块（frame/base.css 末尾），交付时整块移除。
 const SHELL_ONLY_RE = /\r?\n\/\* @@SHELL-ONLY-START@@[\s\S]*?@@SHELL-ONLY-END@@ \*\/\r?\n/;
 
+const TEXT_ELEMENTS = new Set([
+  'iframe', 'noembed', 'noframes', 'script', 'style', 'textarea', 'title', 'xmp',
+]);
+
+// 扫描真实的 body 开始标签，跳过注释与原始文本元素内容。
+function findTagEnd(html, index) {
+  let quote = '';
+  for (let cursor = index; cursor < html.length; cursor += 1) {
+    const character = html[cursor];
+    if (quote) {
+      if (character === quote) quote = '';
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === '>') {
+      return cursor;
+    }
+  }
+  return -1;
+}
+
+function findBodyTag(html) {
+  let cursor = 0;
+  while (cursor < html.length) {
+    const start = html.indexOf('<', cursor);
+    if (start === -1) return null;
+    cursor = start;
+
+    if (html.startsWith('<!--', cursor)) {
+      const end = html.indexOf('-->', cursor + 4);
+      if (end === -1) return null;
+      cursor = end + 3;
+      continue;
+    }
+
+    const match = /^<(\/)?([a-z][^\t\n\f\r />]*)/i.exec(html.slice(cursor));
+    if (!match) {
+      if (html.startsWith('<!', cursor) || html.startsWith('<?', cursor)) {
+        const end = findTagEnd(html, cursor + 2);
+        if (end === -1) return null;
+        cursor = end + 1;
+      } else {
+        cursor += 1;
+      }
+      continue;
+    }
+
+    const isClosingTag = Boolean(match[1]);
+    const tagName = match[2].toLowerCase();
+    const tagEnd = findTagEnd(html, cursor + match[0].length);
+    if (tagEnd === -1) return null;
+    cursor = tagEnd + 1;
+
+    if (!isClosingTag && tagName === 'body') {
+      const lineBreak = html.slice(cursor).match(/^\r?\n/);
+      return { end: cursor, lineBreak: lineBreak?.[0] ?? '' };
+    }
+
+    if (!isClosingTag && tagName === 'plaintext') return null;
+    if (!isClosingTag && TEXT_ELEMENTS.has(tagName)) {
+      const closeTag = new RegExp('</' + tagName + '(?=[\\t\\n\\f\\r />])', 'ig');
+      closeTag.lastIndex = cursor;
+      const closingMatch = closeTag.exec(html);
+      if (!closingMatch) return null;
+      const closingTagEnd = findTagEnd(html, closeTag.lastIndex);
+      if (closingTagEnd === -1) return null;
+      cursor = closingTagEnd + 1;
+    }
+  }
+  return null;
+}
+
 function inlineOne(shellPath) {
   const frameDir = path.join(TEMPLATES_DIR, '..', 'frame');
   const html = fs.readFileSync(shellPath, 'utf8');
@@ -55,7 +126,12 @@ function inlineOne(shellPath) {
 
   // 3) 注入顶部工具栏（壳文件 body 顶部）
   const toolbar = fs.readFileSync(path.join(frameDir, 'toolbar.html'), 'utf8');
-  out = out.replace(/<body[^>]*>\r?\n/, (m) => m + toolbar);
+  const bodyTag = findBodyTag(out);
+  if (bodyTag) {
+    const insertionPoint = bodyTag.end + bodyTag.lineBreak.length;
+    const separator = bodyTag.lineBreak ? '' : eol;
+    out = out.slice(0, insertionPoint) + separator + toolbar + out.slice(insertionPoint);
+  }
 
   // 4) 注入编辑脚本（</body> 前）
   const editor = fs.readFileSync(path.join(frameDir, 'editor.js'), 'utf8');

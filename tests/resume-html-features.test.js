@@ -48,6 +48,51 @@ test('make-resume delivery HTML includes local save and photo-frame states', () 
   assert.match(result.stdout, /showSaveFilePicker/);
 });
 
+test('inline-template finds the real body tag before inserting the toolbar', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'resume-inline-body-'));
+  try {
+    const template = '01-大厂极简简历模板.html';
+    const source = read('assets', 'templates-html', template);
+    const decoys = [
+      '<!-- 插入工具栏的位置是 <body> 标签之后 -->',
+      '<style>.example::before { content: "<body>"; }</style>',
+      '<script>const example = "<body>";</script>',
+    ].join('\n');
+    const withDecoys = source.replace('</head>', decoys + '\n</head>');
+    const sameLine = source.replace(/(<body[^>]*)>\r?\n[ \t]*/, '$1 data-label="a > b">');
+    const fixtures = [
+      {
+        name: 'same-line-body.html',
+        source: sameLine,
+        bodyTag: 'data-label="a > b">',
+      },
+      {
+        name: 'decoy-body-text.html',
+        source: withDecoys,
+        bodyTag: '<body class="variant-blue-line">',
+      },
+    ];
+
+    for (const fixture of fixtures) {
+      const shell = join(temp, fixture.name);
+      writeFileSync(shell, fixture.source);
+      const result = spawnSync(process.execPath, ['skills/make-resume/scripts/inline-template.mjs', shell], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      assert.equal(result.status, 0, result.stderr);
+      const bodyTagStart = result.stdout.indexOf(fixture.bodyTag);
+      const bodyEnd = result.stdout.indexOf('</body>', bodyTagStart);
+      const toolbarStart = result.stdout.indexOf('<div class="resume-toolbar"', bodyTagStart);
+      assert.ok(bodyTagStart >= 0, `${fixture.name}: the real body tag is missing`);
+      assert.ok(toolbarStart >= bodyTagStart + fixture.bodyTag.length && toolbarStart < bodyEnd, `${fixture.name}: toolbar is outside body`);
+      assert.match(result.stdout.slice(toolbarStart, bodyEnd), /data-action="save"[^>]*>保存 HTML</, fixture.name);
+    }
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
 test('make-resume default ASu template saves HTML and hides the photo placeholder when appropriate', () => {
   const html = read('assets', 'asu-resume-template.html');
   const source = read('assets', 'asu-resume', 'template.html');
