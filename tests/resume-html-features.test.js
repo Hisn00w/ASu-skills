@@ -84,8 +84,8 @@ test('inline-template finds the real body tag before inserting the toolbar', () 
       const bodyTagStart = result.stdout.indexOf(fixture.bodyTag);
       const bodyEnd = result.stdout.indexOf('</body>', bodyTagStart);
       const toolbarStart = result.stdout.indexOf('<div class="resume-toolbar"', bodyTagStart);
-      assert.ok(bodyTagStart >= 0, fixture.name + ': the real body tag is missing');
-      assert.ok(toolbarStart >= bodyTagStart + fixture.bodyTag.length && toolbarStart < bodyEnd, fixture.name + ': toolbar is outside body');
+      assert.ok(bodyTagStart >= 0, `${fixture.name}: the real body tag is missing`);
+      assert.ok(toolbarStart >= bodyTagStart + fixture.bodyTag.length && toolbarStart < bodyEnd, `${fixture.name}: toolbar is outside body`);
       assert.match(result.stdout.slice(toolbarStart, bodyEnd), /data-action="save"[^>]*>保存 HTML</, fixture.name);
     }
   } finally {
