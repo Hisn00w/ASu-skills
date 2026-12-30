@@ -17,7 +17,6 @@
 
 <div align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Hisn00w/ASu-skills?logo=github" alt="License: MIT"></a>
-  <a href="https://deepwiki.com/Hisn00w/ASu-skills"><img src="assets/deepwiki-badge.svg" alt="Ask DeepWiki"></a>
   <a href="https://www.dsh.so/artifact/asu-skills"><img src="https://www.dsh.so/badge/asu-skills.svg" alt="dsh.so security"></a>
   <a href="https://www.dsh.so/artifact/asu-skills"><img src="https://www.dsh.so/badge/install/asu-skills.svg" alt="dsh.so install"></a>
   <br>
@@ -82,13 +81,13 @@ ASu-skills is now a plugin pack. Installing it provides nine individually callab
 
 ASu-skills works with Codex, Claude Code, DeepSeek Harness Desktop, TraeWork, and Qoder, plus lightweight Cursor, OpenCode, and WorkBuddy bridges. All entry points share the same `skills/`, `assets/`, and `references/`; the entry catalog is maintained in `skills.registry.json` as the single source of truth and is regenerated/reconciled by `npm run sync:skills` (CI checks it with `--check`).
 
-The npm CLI installs all nine skills together with their shared resources. Before the package is published, it can run directly from GitHub:
+The npm CLI installs all nine skills together with their shared resources (requires Node.js 22.19.0 or later within 22.x, or Node.js 24.0.0 and above). Run it directly from GitHub:
 
 ```bash
 npx github:Hisn00w/ASu-skills install --codex
 ```
 
-After publication, use `npx asu-skills install --codex`. The default target is `~/.agents/skills`; explicit targets include `--claude-code`, `--cursor`, `--opencode`, and `--workbuddy`. The CLI also supports `--project`, `--dry-run`, and `doctor`; run `npx asu-skills --help` for the complete options. Installation stops if it finds same-named content that it does not manage. Back up that content before retrying with `--force`.
+After publication to npm, use `npx asu-skills install --codex`. The default target is `~/.agents/skills`; explicit targets include `--claude-code`, `--cursor`, `--opencode`, and `--workbuddy`. The CLI also supports `--all` (all CLI-supported platforms), `--project`, `--path`, `--dry-run`, and `doctor`; for the complete options, currently run `npx github:Hisn00w/ASu-skills --help`. Installation stops if it finds same-named content that it does not manage. Back up that content before retrying with `--force`.
 
 | Platform | Installation entry | After installation | Uninstall |
 | --- | --- | --- | --- |
@@ -195,9 +194,11 @@ Based on my internship and project experience below, give me a steady framing an
 
 `/make-resume` handles all resume-file deliverables. Unless you specify another template, it uses the ASu single-column high-density technical resume as a read-only master. You can specify a repository template, local HTML, or reference screenshot; it always produces a genuinely editable HTML, never an image of the original embedded in a page.
 
+When explicitly requested, choose an [HR-screening or technical-interview version](skills/great-resume/references/resume-audience.md), or request both editable HTML resumes from the same confirmed experience. Use `/great-resume` if you only want to revise the wording. The default workflow is unchanged when no audience is specified.
+
 Supported:
 
-- 18 Chinese HTML templates;(ask ur agent for a English ver if u like :)
+- 18 Chinese HTML templates;
 - A4 single- or two-page layout;
 - In-browser editing of text, photo, fonts, colors, and bold;
 - Save the current edits as a local HTML file;
@@ -328,11 +329,6 @@ Compare this JD with my resume. For each requirement, identify verified evidence
 
 **Important: this project forbids abusing the skills for mass applications, harassing HR, or sending generic, exaggerated opening messages. Use only real experience and tailor communication moderately to the specific role; piling up GitHub stars, over-packaging experience, and sending the result without review can alienate HR and damage the reputation of both the candidate and the project. `/job-apply` is only for one specific application explicitly confirmed by the user; it never bypasses confirmation, submits applications in bulk, or sends unreviewed messages on the user's behalf.**
 
-<div align="center">
-  <img src="assets/hr-opening-warning.jpg" alt="Example of an HR-rejected templated job-application opener" width="420">
-  <p><em>Negative example: templated and exaggerated opening messages can cause a negative reaction. Do not copy this style.</em></p>
-</div>
-
 `/job-apply` uses confirmed resume data to fill one specific recruitment or application form. It supports page inspection, field mapping, text input, dropdowns, resume/portfolio uploads, and a final pre-submission review. It stops before the final submit button by default; asking to “fill my resume” does not imply permission to submit an application.
 
 <img src="assets/job-apply-form-example.png" alt="Campus recruitment application form example" width="900" />
@@ -343,7 +339,7 @@ Compare this JD with my resume. For each requirement, identify verified evidence
 
 To operate a Chrome or Edge browser where you are already signed in, install and enable the official [Kimi WebBridge](https://www.kimi.com/products/kimi-webbridge). It connects a browser extension, a local daemon, and the Chrome DevTools Protocol; login sessions and page content stay on the local machine.
 
-If you use ChatGPT/Codex browser control, you can instead install and enable the [ChatGPT browser extension (Microsoft Edge Add-ons)](https://microsoftedge.microsoft.com/addons/detail/chatgpt/odlomjlbamekndcpllcnffbgeohgkmjh) (the Chrome Web Store listing has been removed; use Edge Add-ons), then follow the browser-control setup shown in the host application. Choose either connection method; installing both is unnecessary.
+If you use ChatGPT/Codex browser control, install the official [ChatGPT Chrome extension](https://chromewebstore.google.com/detail/chatgpt/hehggadaopoacecdllhhajmbjkdcmajg) and follow the [official browser guide](https://help.openai.com/en/articles/20001277-using-the-built-in-browser-in-the-chatgpt-desktop-app) to connect. Choose either this method or Kimi WebBridge; installing both is unnecessary.
 
 ### Typical usage
 
@@ -446,13 +442,6 @@ Issues and PRs are welcome. See the [contributing guide](.github/CONTRIBUTING_en
 When adding, removing, or renaming an entry, first update [`skills.registry.json`](skills.registry.json), then run `npm run sync:skills` to regenerate every plugin manifest, installer, issue template, and the README overview; CI verifies consistency with `npm run sync:skills -- --check`.
 
 ## Acknowledgments
-
-Thanks to the following Xiaohongshu(Chinese IG) creators for their public sharing and inspiration:
-
-- [**阿酥在coding**](https://xhslink.cn/m/2LHuLJZ30b2): sharing on Coding interview experience;
-- [**Hi Mr Lonely**](https://xhslink.cn/m/3kVQDyUJ6of): sharing on resume presentation and job-search communication.
-
-This plugin has organized, structured, and compliance-adjusted the relevant content and turned it into a reusable job-search workflow.
 
 Thanks to [LobeHub/lobe-icons](https://github.com/lobehub/lobe-icons) for the open-source brand icon resources; following its skill guide, this plugin prefers `@lobehub/icons` and static SVG/CDN assets.
 
