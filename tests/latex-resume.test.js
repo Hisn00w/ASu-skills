@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync, symlinkSync, linkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -338,12 +338,27 @@ test('输出路径不能覆盖输入的简历数据', () => {
     const dataPath = join(temp, 'data.json');
     const data = JSON.stringify({ profile: { name: '李明' } });
     writeFileSync(dataPath, data);
-    const result = spawnSync(process.execPath, ['scripts/build-latex-resume.mjs', dataPath, dataPath], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    });
-    assert.notEqual(result.status, 0);
-    assert.equal(readFileSync(dataPath, 'utf8'), data, '简历数据被覆盖');
+    // 同一路径，以及符号链接、硬链接构成的路径别名，都必须拒绝写入
+    const inputLink = join(temp, 'input-link.json');
+    const outputLink = join(temp, 'output-link.tex');
+    const outputHardLink = join(temp, 'output-hardlink.tex');
+    symlinkSync(dataPath, inputLink);
+    symlinkSync(dataPath, outputLink);
+    linkSync(dataPath, outputHardLink);
+    const cases = [
+      [dataPath, dataPath],
+      [inputLink, dataPath],
+      [dataPath, outputLink],
+      [dataPath, outputHardLink],
+    ];
+    for (const [input, output] of cases) {
+      const result = spawnSync(process.execPath, ['scripts/build-latex-resume.mjs', input, output], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
+      assert.notEqual(result.status, 0, `${input} -> ${output} 未被拒绝`);
+      assert.equal(readFileSync(dataPath, 'utf8'), data, `${input} -> ${output} 覆盖了简历数据`);
+    }
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
