@@ -176,6 +176,17 @@ export function renderResume(data, template, preamble = defaultPreamble()) {
   return out;
 }
 
+const pathKey = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+// 符号链接与硬链接会让两个不同的路径指向同一个文件，只比较路径字符串拦不住
+function sameFile(a, b) {
+  if (pathKey(a) === pathKey(b)) return true;
+  if (!fs.existsSync(a) || !fs.existsSync(b)) return false;
+  if (pathKey(fs.realpathSync(a)) === pathKey(fs.realpathSync(b))) return true;
+  const sa = fs.statSync(a);
+  const sb = fs.statSync(b);
+  return sa.dev === sb.dev && sa.ino === sb.ino;
+}
+
 const [input, destination, template] = process.argv.slice(2);
 
 if (isMainModule()) {
@@ -188,6 +199,9 @@ if (isMainModule()) {
   const templatePath = template ? path.resolve(template) : DEFAULT_TEMPLATE_PATH;
   if (outputPath === templatePath || outputPath === DEFAULT_TEMPLATE_PATH) {
     throw new Error('用户输出不能覆盖母版');
+  }
+  if (sameFile(outputPath, path.resolve(input))) {
+    throw new Error('用户输出不能覆盖简历数据');
   }
 
   const data = JSON.parse(fs.readFileSync(input, 'utf8'));
