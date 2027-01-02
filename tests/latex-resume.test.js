@@ -332,26 +332,14 @@ test('输出路径不能覆盖默认母版或指定的母版', () => {
   }
 });
 
-test('输出路径不能覆盖输入的简历数据', () => {
+// 在临时目录里准备一份简历数据，逐个用例以命令行构建，断言被拒绝且数据原样保留
+function assertDataNotOverwritten(makeCases) {
   const temp = mkdtempSync(join(tmpdir(), 'latex-guard-'));
   try {
     const dataPath = join(temp, 'data.json');
     const data = JSON.stringify({ profile: { name: '李明' } });
     writeFileSync(dataPath, data);
-    // 同一路径，以及符号链接、硬链接构成的路径别名，都必须拒绝写入
-    const inputLink = join(temp, 'input-link.json');
-    const outputLink = join(temp, 'output-link.tex');
-    const outputHardLink = join(temp, 'output-hardlink.tex');
-    symlinkSync(dataPath, inputLink);
-    symlinkSync(dataPath, outputLink);
-    linkSync(dataPath, outputHardLink);
-    const cases = [
-      [dataPath, dataPath],
-      [inputLink, dataPath],
-      [dataPath, outputLink],
-      [dataPath, outputHardLink],
-    ];
-    for (const [input, output] of cases) {
+    for (const [input, output] of makeCases(temp, dataPath)) {
       const result = spawnSync(process.execPath, ['scripts/build-latex-resume.mjs', input, output], {
         cwd: repoRoot,
         encoding: 'utf8',
@@ -362,6 +350,40 @@ test('输出路径不能覆盖输入的简历数据', () => {
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+}
+
+test('输出路径不能覆盖输入的简历数据', () => {
+  // 同一路径，以及硬链接构成的路径别名，都必须拒绝写入
+  assertDataNotOverwritten((temp, dataPath) => {
+    const outputHardLink = join(temp, 'output-hardlink.tex');
+    linkSync(dataPath, outputHardLink);
+    return [
+      [dataPath, dataPath],
+      [dataPath, outputHardLink],
+    ];
+  });
+});
+
+test('经符号链接的路径别名不能覆盖输入的简历数据', (t) => {
+  let skipped = false;
+  assertDataNotOverwritten((temp, dataPath) => {
+    const inputLink = join(temp, 'input-link.json');
+    const outputLink = join(temp, 'output-link.tex');
+    try {
+      symlinkSync(dataPath, inputLink);
+      symlinkSync(dataPath, outputLink);
+    } catch (error) {
+      // Windows 普通用户未开启开发者模式时没有创建符号链接的权限
+      if (error.code !== 'EPERM') throw error;
+      skipped = true;
+      return [];
+    }
+    return [
+      [inputLink, dataPath],
+      [dataPath, outputLink],
+    ];
+  });
+  if (skipped) t.skip('当前用户无权创建符号链接');
 });
 
 test('每套母版都满足渲染契约：标记完整、必需宏齐备、能渲染出结构正确的产物', () => {
