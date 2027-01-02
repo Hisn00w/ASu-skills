@@ -189,6 +189,9 @@ if (isMainModule()) {
   if (outputPath === templatePath || outputPath === DEFAULT_TEMPLATE_PATH) {
     throw new Error('用户输出不能覆盖母版');
   }
+  if (outputPath === path.resolve(input)) {
+    throw new Error('用户输出不能覆盖简历数据');
+  }
 
   const data = JSON.parse(fs.readFileSync(input, 'utf8'));
   fs.writeFileSync(outputPath, renderResume(data, fs.readFileSync(templatePath, 'utf8')));

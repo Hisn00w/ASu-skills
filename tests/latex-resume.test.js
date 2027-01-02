@@ -332,6 +332,23 @@ test('输出路径不能覆盖默认母版或指定的母版', () => {
   }
 });
 
+test('输出路径不能覆盖输入的简历数据', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'latex-guard-'));
+  try {
+    const dataPath = join(temp, 'data.json');
+    const data = JSON.stringify({ profile: { name: '李明' } });
+    writeFileSync(dataPath, data);
+    const result = spawnSync(process.execPath, ['scripts/build-latex-resume.mjs', dataPath, dataPath], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    });
+    assert.notEqual(result.status, 0);
+    assert.equal(readFileSync(dataPath, 'utf8'), data, '简历数据被覆盖');
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
 test('每套母版都满足渲染契约：标记完整、必需宏齐备、能渲染出结构正确的产物', () => {
   const names = allTemplates();
   assert.ok(names.length >= 2, '应至少提供默认版式与一套备选版式');
